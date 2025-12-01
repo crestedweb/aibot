@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ezrillee AI Chatbot</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <!-- Floating Teaser -->
+    <div class="chat-teaser" id="chatTeaser">💬 Need Help? Click Here!</div>
+
+    <!-- Chat Button -->
+    <div class="chat-button" id="chatButton">💬</div>
+
+    <!-- Chat Panel -->
+    <div class="chat-panel" id="chatPanel">
+      <div class="chat-header">
+        <h3>Ezrillee Support</h3>
+        <span class="close-chat" id="closeChat">&times;</span>
+      </div>
+      <div class="chat-messages" id="chatBody">
+        <div class="chat-message bot-message">
+          <div class="message-text">
+            Hey there 👋<br />How can I help you today?
+          </div>
+        </div>
+      </div>
+      <div class="chat-input">
+        <textarea
+          id="messageInput"
+          class="message-input"
+          placeholder="Type a message..."
+        ></textarea>
+        <div class="chat-controls">
+          <button type="button" id="emoji-picker">😊</button>
+          <input type="file" accept="images/*" id="file-input" hidden />
+          <button type="button" id="file-upload">📎</button>
+          <button type="button" id="send-message">➡️</button>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/emoji-mart@latest/dist/browser.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>
