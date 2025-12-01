@@ -18,25 +18,14 @@ const supabase = createClient(
 // --- OpenAI setup ---
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
-// --- Synonyms map for semantic expansion ---
+// --- Synonyms map for semantic matching ---
 const SYNONYMS = {
-  location: [
-    "where are you",
-    "office",
-    "address",
-    "head office",
-    "your location",
-  ],
+  location: ["where are you", "office", "address", "head office", "your location"],
   price: ["cost", "how much", "fee", "charges", "pricing"],
-  services: [
-    "what do you offer",
-    "what can you do",
-    "your services",
-    "solutions",
-  ],
+  services: ["what do you offer", "what can you do", "your services", "solutions"],
 };
 
-// --- Utility to expand keywords ---
+// Expand keywords using synonyms
 function expandKeywords(question) {
   const expanded = [question.toLowerCase()];
   for (const group of Object.values(SYNONYMS)) {
@@ -47,7 +36,7 @@ function expandKeywords(question) {
   return expanded;
 }
 
-// --- Compute cosine similarity ---
+// Cosine similarity for embeddings
 function cosineSim(a, b) {
   let dot = 0.0,
     normA = 0.0,
@@ -68,21 +57,16 @@ app.post("/ask", async (req, res) => {
     // Step 1: Ask for email/phone if missing
     if (!email || !phone) {
       return res.json({
-        answer:
-          "Please provide your email and phone number to continue (e.g., example@mail.com, +234123456789).",
+        answer: "Please provide your email and phone number to continue (e.g., example@mail.com, +234123456789).",
         source: "Welcome",
       });
     }
 
     // Step 2: First-time session greeting
     if (!sessionStarted) {
-      // Save initial session in DB (upsert prevents duplicates)
       await supabase
         .from("user_requests")
-        .upsert(
-          { email, phone, question: "Session Started" },
-          { onConflict: ["email", "phone"] }
-        );
+        .upsert({ email, phone, question: "Session Started" }, { onConflict: ["email", "phone"] });
 
       return res.json({
         answer: "Hello! Thank you! How can I help you at Ezrillee today?",
@@ -90,8 +74,10 @@ app.post("/ask", async (req, res) => {
       });
     }
 
-    // Step 3: Check Ezrille embeddings first
+    // Step 3: Check Ezrille table for semantic matches
     const { data: ezRows } = await supabase.from("ezrille").select("*");
+
+    // Generate embedding for question
     const questionEmbeddingRes = await openai.embeddings.create({
       model: "text-embedding-3-small",
       input: question,
@@ -103,7 +89,7 @@ app.post("/ask", async (req, res) => {
     const threshold = 0.75;
 
     for (const row of ezRows) {
-      if (!row.embedding) continue; // skip if no embedding
+      if (!row.embedding) continue;
       const score = cosineSim(questionEmbedding, row.embedding);
       if (score > bestScore) {
         bestScore = score;
@@ -112,25 +98,21 @@ app.post("/ask", async (req, res) => {
     }
 
     if (bestScore >= threshold && bestMatch) {
-      // Save question to DB
       await supabase.from("user_requests").insert([{ email, phone, question }]);
-
       return res.json({
         answer: `Oh, I see! ${bestMatch.answer} 😊`,
         source: "Ezrille DB",
       });
     }
 
-    // Step 4: Fallback to document RAG
+    // Step 4: Fallback to document RAG if available
     const { data: documents } = await supabase.rpc("match_documents", {
       query_embedding: questionEmbedding,
       match_count: 5,
     });
 
     if (!documents || documents.length === 0) {
-      // Save question anyway
       await supabase.from("user_requests").insert([{ email, phone, question }]);
-
       return res.json({
         answer: "Sorry, I could not find an answer to your question.",
         source: "No Data Found",
@@ -138,6 +120,7 @@ app.post("/ask", async (req, res) => {
     }
 
     const contextText = documents.map((d) => d.content).join("\n---\n");
+
     const responseGPT = await openai.chat.completions.create({
       model: "gpt-4.1-mini",
       messages: [
@@ -151,18 +134,13 @@ app.post("/ask", async (req, res) => {
 
     const answer = responseGPT.choices[0].message.content;
 
-    // Save question + answer to DB
     await supabase.from("user_requests").insert([{ email, phone, question }]);
-
+A
     res.json({ answer, source: "Supabase RAG" });
   } catch (err) {
     console.error(err);
-    res
-      .status(500)
-      .json({ answer: "Error processing request.", source: "Server Error" });
+    res.status(500).json({ answer: "Error processing request.", source: "Server Error" });
   }
 });
 
-app.listen(5000, () =>
-  console.log("Chatbot backend running on http://localhost:5000")
-);
+app.listen(5000, () => console.log("Chatbot backend running on http://localhost:5000"));

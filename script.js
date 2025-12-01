@@ -9,19 +9,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const sendMessageButton = document.getElementById("send-message");
 
   // ---------------- Session ----------------
-  let userEmail = null;
-  let userPhone = null;
   let sessionStarted = false;
-
-  // ---------------- Show Welcome ----------------
-  const showWelcomeMessage = () => {
-    const msg = createMessageElement(
-      `Please provide your email and phone number to continue (e.g., example@mail.com, +234123456789).`,
-      ["bot-message"]
-    );
-    chatBody.appendChild(msg);
-  };
-  showWelcomeMessage();
 
   // ---------------- Create Chat Bubble ----------------
   function createMessageElement(content, classes = []) {
@@ -31,19 +19,6 @@ document.addEventListener("DOMContentLoaded", () => {
     return div;
   }
 
-  // ---------------- Parse Email + Phone ----------------
-  function extractContactInfo(message) {
-    let email = null;
-    let phone = null;
-    const parts = message.split(/[\s,]+/);
-    for (let part of parts) {
-      part = part.trim().replace(/[.)]+$/g, "");
-      if (!email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(part)) email = part;
-      if (!phone && /^[+]?[\d]{6,15}$/.test(part)) phone = part;
-    }
-    return { email, phone };
-  }
-
   // ---------------- Send Message Handler ----------------
   const handleOutgoingMessage = async (e) => {
     e?.preventDefault();
@@ -51,11 +26,11 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!userMessage) return;
     messageInput.value = "";
 
-    // User bubble
+    // Add user message bubble
     const outgoing = createMessageElement(userMessage, ["user-message"]);
     chatBody.appendChild(outgoing);
 
-    // Bot thinking bubble
+    // Add bot thinking bubble
     const incoming = createMessageElement(
       `<div class="thinking-indicator">
         <div class="dot"></div>
@@ -67,47 +42,20 @@ document.addEventListener("DOMContentLoaded", () => {
     chatBody.appendChild(incoming);
     chatBody.scrollTop = chatBody.scrollHeight;
 
-    // ---------------- Collect email/phone ----------------
-    if (!sessionStarted) {
-      const { email, phone } = extractContactInfo(userMessage);
-      if (email) userEmail = email;
-      if (phone) userPhone = phone;
-
-      if (!userEmail || !userPhone) {
-        incoming.innerHTML = `Please provide your email and phone number to continue (e.g., example@mail.com, +234123456789).`;
-        incoming.classList.remove("thinking");
-        return;
-      }
-
-      sessionStarted = true;
-      setTimeout(() => {
-        incoming.innerHTML = `Hello! Thank you! How can I help you at Ezrillee today?`;
-        incoming.classList.remove("thinking");
-        chatBody.scrollTop = chatBody.scrollHeight;
-      }, 700);
-      return;
-    }
-
-    // ---------------- Send question to backend ----------------
     try {
+      // Send question to backend
       const response = await fetch("http://localhost:5000/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: userEmail,
-          phone: userPhone,
-          question: userMessage,
-          sessionStarted: true,
-        }),
+        body: JSON.stringify({ question: userMessage }),
       });
 
       const data = await response.json();
 
-      // Typing delay for realism
+      // Show bot answer
       setTimeout(() => {
-        incoming.innerHTML = `${
-          data.answer || "Sorry, I could not find an answer to your question."
-        }<br><small style="opacity:0.6">${data.source || ""}</small>`;
+        incoming.innerHTML = `${data.answer || "Sorry, I could not find an answer."}
+          <br><small style="opacity:0.6">${data.source || ""}</small>`;
         incoming.classList.remove("thinking");
         chatBody.scrollTop = chatBody.scrollHeight;
       }, 700);
